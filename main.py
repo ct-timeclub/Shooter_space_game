@@ -298,6 +298,7 @@ def spawn_powerup():
         powerups.add(PowerUp(x, y, kind, fall_speed=2))
 
 font = pg.font.SysFont(None, 28)
+font_big = pg.font.SysFont(None, 64)
 def draw_hud(window, aciertos, esquivados, lives, score, shield_hits):
     txt = font.render(f"Aciertos: {aciertos} Esquivados: {esquivados} Vidas: {lives}  Puntos: {score} Escudo:{shield_hits}", True, (255, 255, 255))
     window.blit(txt, (10, 10))
@@ -378,7 +379,8 @@ for _ in range(3):
     spawn_enemy()
 # ---------------- Bucle principal ----------------
 running = True
-game_running = True
+state = "menu" # "menu, playing, game_over"
+game_running = False
 game_over = False
 ENEMY_FIRE_EVENT = pg.USEREVENT + 1
 pg.time.set_timer(ENEMY_FIRE_EVENT, 800) # 0.8
@@ -397,12 +399,26 @@ while running:
         if event.type == pg.QUIT:
             running = False
         if event.type == pg.KEYDOWN:
-            if event.key == pg.K_SPACE and game_running and not game_over:
-                player_ship.fire()
-            if event.key == pg.K_p:
-                game_running = not game_running
-            if event.key == pg.K_r and game_over:
-                aciertos, esquivados, game_over, lives, score = reset_game()
+            # ---- Menu inicial ----
+            if state == "menu":
+                if event.key == pg.K_RETURN:
+                    aciertos, esquivados, game_over, lives, score = reset_game()
+                    state = "playing"
+                    game_running = True
+            # ---- Jugando ----
+            elif state == "playing":
+                if event.key == pg.K_SPACE and game_running and not game_over:
+                    player_ship.fire()
+                if event.key == pg.K_p:
+                    game_running = not game_running
+            # ---- Game over ----
+            if state == "game_over":
+                if event.key == pg.K_r:
+                    aciertos, esquivados, game_over, lives, score = reset_game()
+                    state = "playing"
+                    game_running = True
+                if event.key == pg.K_RETURN:
+                    state = "menu"
         if event.type == ENEMY_FIRE_EVENT and game_running and not game_over and len(enemies) > 0:
             shooter = random.choice(enemies.sprites())
             bx, by = shooter.rect.centerx, shooter.rect.bottom
@@ -433,8 +449,8 @@ while running:
                         vx = BOSS_BULLET_SPEED * math.cos(ang)
                         vy = BOSS_BULLET_SPEED * math.sin(ang)
                         boss_bullets.add(BossBullet(cx, cy, vx, vy))
-
-    if game_running and not game_over:
+    # if game_running and not game_over:
+    if state == "playing" and game_running and not game_over:
         player_ship.update()
         bullets.update()
         enemy_bullets.update()
@@ -463,6 +479,8 @@ while running:
                 lives -= 1
                 if lives <= 0:
                     game_over = True
+                    state = "game_over"
+                    game_running = False
                     player_ship.image.set_alpha(0)
                 else: 
                     player_ship.rect.x, player_ship.rect.y = 5, WINDOW_HEIGHT - 100
@@ -479,6 +497,8 @@ while running:
                 lives -= 1
                 if lives <= 0:
                     game_over = True
+                    state = "game_over"
+                    game_running=False
                     player_ship.image.set_alpha(0)
                 else:
                     player_ship.rect.x, player_ship.rect.y = 5, WINDOW_HEIGHT-100
@@ -520,6 +540,8 @@ while running:
                     lives -= 1
                     if lives <= 0:
                         game_over = True
+                        state = "game_over"
+                        game_running=False
                         player_ship.image.set_alpha(0)
                         pg.time.set_timer(BOSS_FIRE_EVENT, 0)
                     else:
@@ -535,15 +557,38 @@ while running:
         spawn_boss()
 
     screen.blit(background_surface, (0, 0))
-    enemies.draw(screen)
-    player_ship.draw(screen)
-    bullets.draw(screen)
-    enemy_bullets.draw(screen)
-    powerups.draw(screen)
-    boss_bullets.draw(screen)
-    boss_group.draw(screen)
-    draw_boss_hp(screen)
-    draw_hud(screen, aciertos, esquivados, lives, score, shield_hits)
+    if state == "menu":
+        # --- pantalla de inicio --- 
+        title = font_big.render ("Space Shooter", True, (255,255,255))
+        instr1 = font.render("Enter: comenzar | <- -> mover | Espacio: Disparar", True, (255, 255,255))
+        instr2 = font.render("P: pausa | R: reiniciar (en game over)", True, (200,200,200))
+        tx = (WINDOW_WIDTH - title.get_width()) // 2
+        ty = WINDOW_HEIGHT // 3
+        screen.blit(title, (tx, ty))
+        screen.blit(instr1, (40, ty+80))
+        screen.blit(instr2, (40, ty+110))
+    else:
+        # --- Juego normal ---
+        enemies.draw(screen)
+        player_ship.draw(screen)
+        bullets.draw(screen)
+        enemy_bullets.draw(screen)
+        powerups.draw(screen)
+        boss_bullets.draw(screen)
+        boss_group.draw(screen)
+        draw_boss_hp(screen)
+        draw_hud(screen, aciertos, esquivados, lives, score, shield_hits)
+
+        if state == "game_over":
+            over = font_big.render("GAME OVER", True, (255, 80, 80))
+            ox = (WINDOW_WIDTH - over.get_width())//2
+            oy = WINDOW_HEIGHT // 2 - 40
+            screen.blit(over, (ox, oy))
+
+            msg = font.render("R: reiniciar | Enter: Volver al menú", True, (255, 255,255))
+            mx = (WINDOW_WIDTH - msg.get_width()) // 2 
+            screen.blit(msg, (mx, oy + 60))
+
     pg.display.flip()
     clock.tick(TARGET_FPS)
 
